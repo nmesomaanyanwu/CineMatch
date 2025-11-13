@@ -33,6 +33,34 @@
         </div>
     </section>
 
+    <section id="mood-matcher" class="section mood-section">
+        <div class="container">
+            <div class="mood-header">
+                <h2 class="section-title">Match Movies to Your Mood</h2>
+                <p class="mood-subtitle">Type how you're feeling or tap a mood. We'll line up the perfect watchlist.</p>
+            </div>
+
+            <form id="moodForm" class="mood-search">
+                <input type="text" id="moodInput" placeholder="Enter your mood (happy, nostalgic, adventurous...)" aria-label="Describe your mood">
+                <button type="submit" class="btn btn-primary">Find Movies for My Mood</button>
+            </form>
+
+            <div class="mood-chips">
+                <button type="button" class="mood-chip" data-mood="happy">Happy</button>
+                <button type="button" class="mood-chip" data-mood="sad">Thoughtful</button>
+                <button type="button" class="mood-chip" data-mood="excited">Excited</button>
+                <button type="button" class="mood-chip" data-mood="relaxed">Relaxed</button>
+                <button type="button" class="mood-chip" data-mood="romantic">Romantic</button>
+                <button type="button" class="mood-chip" data-mood="nostalgic">Nostalgic</button>
+            </div>
+
+            <div id="moodResults" class="mood-results">
+                <p id="moodStatus" class="mood-status">Share how you feel to unlock curated picks.</p>
+                <div id="moodMoviesGrid" class="movies-grid"></div>
+            </div>
+        </div>
+    </section>
+
     <section id="top-picks" class="section">
         <div class="container">
             <h2 class="section-title">Top Rated Movies</h2>
@@ -63,6 +91,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             loadTopMovies();
+            initMoodSearch();
         });
 
         function loadTopMovies() {
@@ -97,11 +126,81 @@
                 });
         }
 
-        document.getElementById('searchInput').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                searchMovies();
+        const searchInput = document.getElementById('searchInput');
+        if (searchInput) {
+            searchInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    searchMovies();
+                }
+            });
+        }
+
+        function initMoodSearch() {
+            const moodForm = document.getElementById('moodForm');
+            if (moodForm) {
+                moodForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    searchByMood();
+                });
             }
-        });
+
+            const moodChips = document.querySelectorAll('.mood-chip');
+            moodChips.forEach(chip => {
+                chip.addEventListener('click', () => {
+                    const moodValue = chip.getAttribute('data-mood');
+                    const moodInput = document.getElementById('moodInput');
+                    if (moodInput) {
+                        moodInput.value = moodValue.charAt(0).toUpperCase() + moodValue.slice(1);
+                    }
+                    searchByMood(moodValue);
+                });
+            });
+        }
+
+        function searchByMood(presetMood = null) {
+            const moodInput = document.getElementById('moodInput');
+            const moodGrid = document.getElementById('moodMoviesGrid');
+            const moodStatus = document.getElementById('moodStatus');
+            const moodWrapper = document.getElementById('moodResults');
+            
+            if (!moodGrid || !moodStatus || !moodWrapper) {
+                return;
+            }
+
+            const mood = (presetMood || (moodInput ? moodInput.value : '')).trim();
+
+            if (!mood) {
+                moodStatus.textContent = 'Tell us your vibe to get a curated list.';
+                moodGrid.innerHTML = '';
+                moodWrapper.classList.remove('has-results');
+                return;
+            }
+
+            moodStatus.textContent = `Finding movies for "${mood}"...`;
+            moodGrid.innerHTML = '<div class="loading">Curating picks just for you...</div>';
+            moodWrapper.classList.add('has-results');
+
+            fetch(`/api/recommendations/mood?mood=${encodeURIComponent(mood)}&n=12`)
+                .then(response => response.json())
+                .then(movies => {
+                    if (!movies || movies.length === 0) {
+                        moodStatus.textContent = 'No perfect matches yet. Try describing your mood differently.';
+                        moodGrid.innerHTML = '';
+                        moodWrapper.classList.remove('has-results');
+                        return;
+                    }
+
+                    displayMovies(movies, moodGrid);
+                    moodStatus.textContent = `Here's what to watch when you're feeling ${mood.toLowerCase()}.`;
+                    moodWrapper.classList.add('has-results');
+                })
+                .catch(error => {
+                    console.error('Error fetching mood recommendations:', error);
+                    moodStatus.textContent = 'Something went wrong fetching mood picks. Please try again.';
+                    moodGrid.innerHTML = '';
+                    moodWrapper.classList.remove('has-results');
+                });
+        }
     </script>
 </body>
 </html>

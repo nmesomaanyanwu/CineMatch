@@ -116,6 +116,16 @@ The hybrid approach:
 
 4. Open your browser to `http://localhost:5000`
 
+### Live Preview (Hot Reload)
+For a live preview while you iterate on the UI:
+1. Ensure the `OPENAI_API_KEY` and `SESSION_SECRET` environment variables are set.
+2. From the project root, run:
+   ```bash
+   python app.py
+   ```
+   Flask is already configured with `debug=True`, so the server will auto-reload any time you change Python, HTML, CSS, or JS files.
+3. Visit `http://localhost:5000` in your browser and keep the tab open to see changes instantly on save.
+
 ## Project Structure
 ```
 .
