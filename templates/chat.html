@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat - CineMatch</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>CineMatch</h1>
+                <p class="tagline">Your AI-Powered Movie Companion</p>
+            </div>
+            <div class="nav-links">
+                <a href="/">Home</a>
+                <a href="/chat" class="active">AI Chat</a>
+            </div>
+        </div>
+    </nav>
+
+    <section class="chat-section">
+        <div class="container">
+            <div class="chat-container">
+                <div class="chat-header">
+                    <h2>Chat with CineBot</h2>
+                    <p>Tell me about your mood and I'll recommend the perfect movies!</p>
+                </div>
+                
+                <div id="chatMessages" class="chat-messages">
+                    <div class="message bot-message">
+                        <div class="message-content">
+                            <p>Hi! I'm CineBot, your personal movie recommendation assistant. How are you feeling today? What kind of movie experience are you in the mood for?</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chat-input-container">
+                    <input type="text" id="userInput" placeholder="Type your message here..." autocomplete="off">
+                    <button onclick="sendMessage()" class="btn btn-primary" id="sendBtn">Send</button>
+                </div>
+            </div>
+
+            <div id="recommendationsSection" class="recommendations-section" style="display: none;">
+                <h2 class="section-title">Recommended For You</h2>
+                <div id="recommendedMovies" class="movies-grid"></div>
+            </div>
+        </div>
+    </section>
+
+    <div id="movieModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <div id="movieDetails"></div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 CineMatch. Powered by AI and a love for great cinema.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+        let conversationHistory = [];
+
+        document.getElementById('userInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+
+            addMessageToChat('user', message);
+            input.value = '';
+
+            conversationHistory.push({
+                role: 'user',
+                content: message
+            });
+
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Thinking...';
+
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    message: message,
+                    history: conversationHistory
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                addMessageToChat('bot', data.message);
+                
+                conversationHistory.push({
+                    role: 'assistant',
+                    content: data.message
+                });
+
+                if (data.recommendations && data.recommendations.length > 0) {
+                    showRecommendations(data.recommendations);
+                }
+
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send';
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                addMessageToChat('bot', 'Sorry, I encountered an error. Please try again!');
+                sendBtn.disabled = false;
+                sendBtn.textContent = 'Send';
+            });
+        }
+
+        function addMessageToChat(sender, message) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}-message`;
+            
+            messageDiv.innerHTML = `
+                <div class="message-content">
+                    <p>${message}</p>
+                </div>
+            `;
+            
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function showRecommendations(movies) {
+            const section = document.getElementById('recommendationsSection');
+            const grid = document.getElementById('recommendedMovies');
+            
+            displayMovies(movies, grid);
+            section.style.display = 'block';
+            
+            setTimeout(() => {
+                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 300);
+        }
+    </script>
+</body>
+</html>

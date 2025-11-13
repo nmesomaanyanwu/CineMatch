@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineMatch - AI Movie Recommender</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>CineMatch</h1>
+                <p class="tagline">Your AI-Powered Movie Companion</p>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="active">Home</a>
+                <a href="/chat">AI Chat</a>
+            </div>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h2>Discover Your Perfect Movie</h2>
+                <p>Tell us how you're feeling, and let our AI find the perfect film for your mood</p>
+                <div class="hero-buttons">
+                    <a href="/chat" class="btn btn-primary">Start Chatting</a>
+                    <a href="#top-picks" class="btn btn-secondary">Browse Top Picks</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="top-picks" class="section">
+        <div class="container">
+            <h2 class="section-title">Top Rated Movies</h2>
+            <div class="search-bar">
+                <input type="text" id="searchInput" placeholder="Search movies by title, genre, or director...">
+                <button onclick="searchMovies()" class="btn btn-primary">Search</button>
+            </div>
+            <div id="moviesGrid" class="movies-grid">
+                <div class="loading">Loading amazing movies...</div>
+            </div>
+        </div>
+    </section>
+
+    <div id="movieModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <div id="movieDetails"></div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 CineMatch. Powered by AI and a love for great cinema.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTopMovies();
+        });
+
+        function loadTopMovies() {
+            fetch('/api/recommendations/top?n=24')
+                .then(response => response.json())
+                .then(movies => {
+                    displayMovies(movies);
+                })
+                .catch(error => {
+                    console.error('Error loading movies:', error);
+                    document.getElementById('moviesGrid').innerHTML = '<p class="error">Failed to load movies. Please try again.</p>';
+                });
+        }
+
+        function searchMovies() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) {
+                loadTopMovies();
+                return;
+            }
+
+            fetch(`/api/search?q=${encodeURIComponent(query)}&n=24`)
+                .then(response => response.json())
+                .then(movies => {
+                    displayMovies(movies);
+                    if (movies.length === 0) {
+                        document.getElementById('moviesGrid').innerHTML = '<p class="no-results">No movies found. Try a different search term.</p>';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error searching movies:', error);
+                });
+        }
+
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchMovies();
+            }
+        });
+    </script>
+</body>
+</html>

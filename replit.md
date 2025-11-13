@@ -46,6 +46,9 @@ A personalized movie recommender system built with Python, Flask, pandas, scikit
 ## Recent Changes
 - 2025-11-13: Initial project setup with Flask and required dependencies
 - 2025-11-13: Created project structure and documentation
+- 2025-11-13: Implemented collaborative filtering using user-movie rating matrix and cosine similarity
+- 2025-11-13: Added hybrid recommendation system combining collaborative and content-based filtering
+- 2025-11-13: Created API endpoints for collaborative, content-based, and hybrid recommendations
 
 ## User Preferences
 - Color scheme: White, black, red, and muted orange
