@@ -116,7 +116,7 @@ The hybrid approach:
 
 4. Open your browser to `http://localhost:5000`
 
-###AWS Setup
+### AWS Setup
 1. Running Local Deployment:
    ```bash
    pip3 install -r requirements.txt
