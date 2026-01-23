@@ -116,6 +116,14 @@ The hybrid approach:
 
 4. Open your browser to `http://localhost:5000`
 
+###AWS Setup
+1. Running Local Deployment:
+   ```bash
+   pip3 install -r requirements.txt
+   python3 app.py
+   ```
+
+
 ### Live Preview (Hot Reload)
 For a live preview while you iterate on the UI:
 1. Ensure the `OPENAI_API_KEY` and `SESSION_SECRET` environment variables are set.
