@@ -135,12 +135,22 @@ The hybrid approach:
 
 ### Production start
 
-Debug mode is **off** by default. Enable it only for local development with `FLASK_DEBUG=1`. For production, serve with a WSGI server, keep the API key server-side, and rate-limit `/api/chat`:
+Debug mode is **off** by default. Enable it only for local development with `FLASK_DEBUG=1`. For production, serve with a WSGI server, keep the API key server-side, and rely on the built-in rate limit on `/api/chat` (20/min, 200/hour per IP via Flask-Limiter):
 
 ```bash
-pip install gunicorn
 gunicorn -w 2 -b 0.0.0.0:5050 app:app
 ```
+
+### Deploy to Render
+
+The repo ships a `render.yaml` Blueprint, so one connect gets you a public URL.
+
+1. Push to GitHub (already done if you're reading this).
+2. Go to [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** and point it at the `CineMatch` repo. Render reads `render.yaml`, picks up the build command (`pip install -r requirements.txt`) and start command (`gunicorn -w 2 -b 0.0.0.0:$PORT --timeout 60 app:app`), and creates the free Web Service.
+3. In the service's **Environment** tab, set `OPENAI_API_KEY` (marked `sync: false` in the Blueprint so it is never read from git). `SESSION_SECRET` is auto-generated.
+4. First deploy takes ~3–5 min. Visit `https://cinematch-<hash>.onrender.com/chat` and try the pinned example prompts.
+
+Notes on the free tier: the dyno sleeps after ~15 min idle, so the first request after a nap waits ~30 s for a cold start. `/api/chat` is rate-limited to 20 req/min and 200 req/hour per IP, so a single visitor can't drain your OpenAI quota.
 
 ### Running the tests
 
