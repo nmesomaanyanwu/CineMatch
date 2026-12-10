@@ -5,3 +5,4 @@ numpy
 openai
 gunicorn
 flask-limiter
+python-dotenv

@@ -1,11 +1,16 @@
 # CineMatch - AI-Powered Movie Recommender System
 
+### [▶ Try CineMatch live — cinematch-8x51.onrender.com](https://cinematch-8x51.onrender.com/chat)
+
 A Flask app that turns a natural-language request ("I liked Groundhog Day — another comedy from before 2000, no horror") into a structured search over a verified movie catalogue, then explains why each pick fits. Follow-up turns change one preference at a time ("actually, from the 2000s") and the backend preserves the rest.
 
 The LLM extracts preferences; the catalogue, filters, and ranking are all enforced in Python against a known dataset.
 
 ## Try CineMatch
-After running the app locally (see below), open **[http://localhost:5050/chat](http://localhost:5050/chat)**. The page ships with one-click example prompts so a reviewer can try the two-turn flow without typing.
+
+**Live demo:** <https://cinematch-8x51.onrender.com/chat> — the page ships with one-click example prompts so a reviewer can try the two-turn flow without typing. (Hosted on Render's free tier, so the first request after ~15 min of idle takes ~30 s to cold-start.)
+
+To run it yourself, see [Installation](#installation) below and open <http://localhost:5050/chat>.
 
 ## Catalogue
 The `data/` folder contains two files:
@@ -118,13 +123,16 @@ The hybrid approach:
    pip install -r requirements.txt
    ```
 
-2. Set environment variables:
+2. Create a local `.env` file (gitignored, read automatically by the app):
    ```bash
-   export OPENAI_API_KEY="your-api-key-here"
-   export SESSION_SECRET="your-session-secret"
-   # Optional: pick a specific chat model. Default is gpt-4o-mini.
-   export CINEMATCH_MODEL="gpt-4o-mini"
+   cp .env.example .env
+   # then edit .env and fill in OPENAI_API_KEY and SESSION_SECRET
    ```
+   Generate a `SESSION_SECRET` with:
+   ```bash
+   python3 -c "import secrets; print(secrets.token_hex(32))"
+   ```
+   Get an OpenAI key at <https://platform.openai.com/api-keys> (requires a small billing balance; `gpt-4o-mini` is ~$0.15 per million input tokens).
 
 3. Run the app:
    ```bash
