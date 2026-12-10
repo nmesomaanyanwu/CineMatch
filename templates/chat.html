@@ -25,25 +25,34 @@
             <div class="chat-container">
                 <div class="chat-header">
                     <h2>Chat with CineBot</h2>
-                    <p>Tell me about your mood and I'll recommend the perfect movies!</p>
+                    <p>Describe what you want. I remember what you asked for across turns.</p>
                 </div>
-                
+
+                <div class="chat-examples" id="chatExamples">
+                    {% for ex in example_prompts %}
+                    <button type="button" class="example-chip" data-message="{{ ex.message }}">{{ ex.label }}</button>
+                    {% endfor %}
+                </div>
+
                 <div id="chatMessages" class="chat-messages">
                     <div class="message bot-message">
                         <div class="message-content">
-                            <p>Hi! I'm CineBot, your personal movie recommendation assistant. How are you feeling today? What kind of movie experience are you in the mood for?</p>
+                            <p>Hi! Tell me a film you liked, a mood, or a decade — then follow up with "actually, change X" and I'll keep the rest.</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="chat-input-container">
-                    <input type="text" id="userInput" placeholder="Type your message here..." autocomplete="off">
-                    <button onclick="sendMessage()" class="btn btn-primary" id="sendBtn">Send</button>
+                    <input type="text" id="userInput" placeholder="Type your message here..." autocomplete="off" maxlength="1000">
+                    <button type="button" id="sendBtn" class="btn btn-primary">Send</button>
+                    <button type="button" id="resetBtn" class="btn btn-secondary" title="Reset the conversation">Reset</button>
                 </div>
+
+                <div id="activeFilters" class="active-filters" style="display:none;"></div>
             </div>
 
             <div id="recommendationsSection" class="recommendations-section" style="display: none;">
-                <h2 class="section-title">Recommended For You</h2>
+                <h2 class="section-title">Picks for you</h2>
                 <div id="recommendedMovies" class="movies-grid"></div>
             </div>
         </div>
@@ -64,91 +73,151 @@
 
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     <script>
-        let conversationHistory = [];
+        const conversationHistory = [];
+        const sendBtn = document.getElementById('sendBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const userInput = document.getElementById('userInput');
 
-        document.getElementById('userInput').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
+        userInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+        sendBtn.addEventListener('click', () => sendMessage());
+        resetBtn.addEventListener('click', () => resetConversation());
+
+        document.querySelectorAll('#chatExamples .example-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const msg = btn.getAttribute('data-message') || '';
+                userInput.value = msg;
                 sendMessage();
-            }
+            });
         });
 
+        function setSending(sending) {
+            sendBtn.disabled = sending;
+            sendBtn.textContent = sending ? 'Thinking…' : 'Send';
+        }
+
         function sendMessage() {
-            const input = document.getElementById('userInput');
-            const message = input.value.trim();
-            
+            const message = userInput.value.trim();
             if (!message) return;
 
             addMessageToChat('user', message);
-            input.value = '';
-
-            conversationHistory.push({
-                role: 'user',
-                content: message
-            });
-
-            const sendBtn = document.getElementById('sendBtn');
-            sendBtn.disabled = true;
-            sendBtn.textContent = 'Thinking...';
+            userInput.value = '';
+            setSending(true);
 
             fetch('/api/chat', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    message: message,
-                    history: conversationHistory
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: message, history: conversationHistory })
+            })
+                .then(r => r.json().then(data => ({ status: r.status, data: data })))
+                .then(({ status, data }) => {
+                    const botText = data.message || 'Something went wrong.';
+                    addMessageToChat('bot', botText);
+
+                    // Only now record the turn in history, once per side.
+                    conversationHistory.push({ role: 'user', content: message });
+                    conversationHistory.push({ role: 'assistant', content: botText });
+                    if (conversationHistory.length > 20) {
+                        conversationHistory.splice(0, conversationHistory.length - 20);
+                    }
+
+                    renderFilters(data.filters_applied);
+
+                    if (data.clear_recommendations) {
+                        clearRecommendations();
+                    }
+                    if (Array.isArray(data.recommendations) && data.recommendations.length > 0) {
+                        showRecommendations(data.recommendations);
+                    } else if (data.recommend) {
+                        clearRecommendations();
+                        if (data.no_match_explanation) {
+                            addMessageToChat('bot', formatNoMatch(data.no_match_explanation));
+                        }
+                    }
+                    if (Array.isArray(data.unknown_titles) && data.unknown_titles.length) {
+                        addMessageToChat('bot',
+                            "I couldn't find " + data.unknown_titles.join(', ') +
+                            " in the catalogue — want to pick a different reference film?");
+                    }
                 })
-            })
-            .then(response => response.json())
-            .then(data => {
-                addMessageToChat('bot', data.message);
-                
-                conversationHistory.push({
-                    role: 'assistant',
-                    content: data.message
-                });
+                .catch(err => {
+                    console.error(err);
+                    addMessageToChat('bot', "I hit an error. Try that again?");
+                })
+                .finally(() => setSending(false));
+        }
 
-                if (data.recommendations && data.recommendations.length > 0) {
-                    showRecommendations(data.recommendations);
-                }
-
-                sendBtn.disabled = false;
-                sendBtn.textContent = 'Send';
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                addMessageToChat('bot', 'Sorry, I encountered an error. Please try again!');
-                sendBtn.disabled = false;
-                sendBtn.textContent = 'Send';
-            });
+        function resetConversation() {
+            conversationHistory.length = 0;
+            clearRecommendations();
+            renderFilters(null);
+            const chat = document.getElementById('chatMessages');
+            while (chat.firstChild) chat.removeChild(chat.firstChild);
+            addMessageToChat('bot', "Reset. Tell me what you're in the mood for.");
+            fetch('/api/chat/reset', { method: 'POST' }).catch(() => {});
         }
 
         function addMessageToChat(sender, message) {
             const chatMessages = document.getElementById('chatMessages');
-            const messageDiv = document.createElement('div');
-            messageDiv.className = `message ${sender}-message`;
-            
-            messageDiv.innerHTML = `
-                <div class="message-content">
-                    <p>${message}</p>
-                </div>
-            `;
-            
-            chatMessages.appendChild(messageDiv);
+            const wrapper = document.createElement('div');
+            wrapper.className = `message ${sender}-message`;
+            const content = document.createElement('div');
+            content.className = 'message-content';
+            const p = document.createElement('p');
+            p.textContent = message; // safe: no HTML injection
+            content.appendChild(p);
+            wrapper.appendChild(content);
+            chatMessages.appendChild(wrapper);
             chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function formatNoMatch(info) {
+            const applied = (info.applied || []).join('; ');
+            const prefix = applied ? `No film in the catalogue matches: ${applied}. ` : 'No film matches those constraints. ';
+            const suggest = info.suggest_relax ? `Try relaxing ${info.suggest_relax}.` : 'Try loosening one constraint.';
+            return prefix + suggest;
+        }
+
+        function renderFilters(summary) {
+            const el = document.getElementById('activeFilters');
+            if (!summary) {
+                el.style.display = 'none';
+                el.textContent = '';
+                return;
+            }
+            const bits = [];
+            if (summary.reference_title) bits.push('like: ' + summary.reference_title);
+            if (summary.required_genres && summary.required_genres.length) bits.push('genres: ' + summary.required_genres.join('/'));
+            if (summary.excluded_genres && summary.excluded_genres.length) bits.push('not: ' + summary.excluded_genres.join('/'));
+            if (summary.year_min != null || summary.year_max != null) {
+                const lo = summary.year_min != null ? summary.year_min : '…';
+                const hi = summary.year_max != null ? summary.year_max : '…';
+                bits.push(`years: ${lo}-${hi}`);
+            }
+            if (!bits.length) {
+                el.style.display = 'none';
+                el.textContent = '';
+                return;
+            }
+            el.textContent = 'Active preferences — ' + bits.join(' · ');
+            el.style.display = 'block';
+        }
+
+        function clearRecommendations() {
+            const section = document.getElementById('recommendationsSection');
+            const grid = document.getElementById('recommendedMovies');
+            while (grid.firstChild) grid.removeChild(grid.firstChild);
+            section.style.display = 'none';
         }
 
         function showRecommendations(movies) {
             const section = document.getElementById('recommendationsSection');
             const grid = document.getElementById('recommendedMovies');
-            
+            while (grid.firstChild) grid.removeChild(grid.firstChild);
             displayMovies(movies, grid);
             section.style.display = 'block';
-            
-            setTimeout(() => {
-                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 300);
+            setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
         }
     </script>
 </body>
