@@ -13,6 +13,12 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()  # read .env in the project root, if present
+except ImportError:
+    pass  # python-dotenv is optional in production (Render injects env vars)
+
 from flask import Flask, jsonify, render_template, request, session
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
