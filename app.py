@@ -14,6 +14,8 @@ import os
 from typing import Any, Dict, List, Optional
 
 from flask import Flask, jsonify, render_template, request, session
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from openai import APITimeoutError, OpenAI, OpenAIError
 
 from models.preferences import Preferences, canonical_genre, supported_genres
@@ -30,6 +32,21 @@ MODEL_NAME = os.environ.get("CINEMATCH_MODEL", "gpt-4o-mini")
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET", "dev_secret_key_change_in_production")
+
+# Trust the X-Forwarded-For header from one proxy hop (Render's edge) so
+# rate-limiting keys on the real client IP rather than the load balancer.
+try:
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+except Exception:  # pragma: no cover - werkzeug is a Flask dep
+    pass
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri="memory://",
+)
 
 _OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 _openai_client: Optional[OpenAI] = None
@@ -105,6 +122,7 @@ def chat():
 
 
 @app.route("/api/chat", methods=["POST"])
+@limiter.limit("20 per minute; 200 per hour")
 def chat_api():
     data = request.get_json(silent=True) or {}
     user_message = (data.get("message") or "").strip()
