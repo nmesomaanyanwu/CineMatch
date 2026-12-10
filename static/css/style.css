@@ -536,3 +536,43 @@ body {
         max-width: 85%;
     }
 }
+
+.chat-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 0;
+}
+
+.example-chip {
+    background: transparent;
+    color: #DC143C;
+    border: 1px solid #DC143C;
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.example-chip:hover {
+    background: #DC143C;
+    color: #fff;
+}
+
+.active-filters {
+    margin: 0.75rem 1rem;
+    padding: 0.4rem 0.75rem;
+    border-left: 3px solid #D2691E;
+    background: rgba(210, 105, 30, 0.08);
+    color: #fff;
+    font-size: 0.85rem;
+}
+
+.movie-reason {
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+    color: #ddd;
+    line-height: 1.3;
+}
+
