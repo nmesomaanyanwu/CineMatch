@@ -1,6 +1,19 @@
 # CineMatch - AI-Powered Movie Recommender System
 
-A personalized movie recommendation system built with Python, Flask, pandas, scikit-learn, and OpenAI's GPT-5 API. The system combines collaborative filtering and content-based filtering to deliver highly accurate movie recommendations based on user preferences and mood.
+A Flask app that turns a natural-language request ("I liked Groundhog Day — another comedy from before 2000, no horror") into a structured search over a verified movie catalogue, then explains why each pick fits. Follow-up turns change one preference at a time ("actually, from the 2000s") and the backend preserves the rest.
+
+The LLM extracts preferences; the catalogue, filters, and ranking are all enforced in Python against a known dataset.
+
+## Try CineMatch
+After running the app locally (see below), open **[http://localhost:5050/chat](http://localhost:5050/chat)**. The page ships with one-click example prompts so a reviewer can try the two-turn flow without typing.
+
+## Catalogue
+The `data/` folder contains two files:
+
+- **`data/movies_real.csv`** — the demo catalogue used by the app. 50 real, traceable films (movie_id 1–50 in the original dataset) with genres, year, director, cast, and description sourced from IMDb-style public film metadata. Movie IDs are stable.
+- **`data/movies.csv`** — the original 5000-row dataset. Row-level audit (see `tests/` and the catalogue audit in `models/recommender.py`) shows that only movie_id 1–50 contain real films; rows 51+ are procedurally generated (templated descriptions like "a powerful [genre] story that explores...", recycled director names, "An &lt;Noun&gt;" titles). It is retained as a development fixture only. **Do not surface it to end users.**
+
+User ratings used by the collaborative-filtering endpoints are synthetic — a seeded 1000-user genre-biased simulation. That code path is now lazy-loaded: it is not built on the chat path or at app import time.
 
 ## Features
 
@@ -98,8 +111,10 @@ The hybrid approach:
 - OpenAI API key
 
 ### Installation
-1. Install dependencies:
+1. Create a virtual environment and install dependencies:
    ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
    pip install -r requirements.txt
    ```
 
@@ -107,32 +122,34 @@ The hybrid approach:
    ```bash
    export OPENAI_API_KEY="your-api-key-here"
    export SESSION_SECRET="your-session-secret"
+   # Optional: pick a specific chat model. Default is gpt-4o-mini.
+   export CINEMATCH_MODEL="gpt-4o-mini"
    ```
 
-3. Run the application:
+3. Run the app:
    ```bash
    python app.py
    ```
 
-4. Open your browser to `http://localhost:5000`
+4. Open [http://localhost:5050](http://localhost:5050) (home) or [http://localhost:5050/chat](http://localhost:5050/chat).
 
-### AWS Setup
-1. Running Local Deployment:
-   ```bash
-   pip3 install -r requirements.txt
-   python3 app.py
-   ```
+### Production start
 
+Debug mode is **off** by default. Enable it only for local development with `FLASK_DEBUG=1`. For production, serve with a WSGI server, keep the API key server-side, and rate-limit `/api/chat`:
 
-### Live Preview (Hot Reload)
-For a live preview while you iterate on the UI:
-1. Ensure the `OPENAI_API_KEY` and `SESSION_SECRET` environment variables are set.
-2. From the project root, run:
-   ```bash
-   python app.py
-   ```
-   Flask is already configured with `debug=True`, so the server will auto-reload any time you change Python, HTML, CSS, or JS files.
-3. Visit `http://localhost:5000` in your browser and keep the tab open to see changes instantly on save.
+```bash
+pip install gunicorn
+gunicorn -w 2 -b 0.0.0.0:5050 app:app
+```
+
+### Running the tests
+
+The offline test suite covers the preferences parser, recommender filters/explanations, the two-turn follow-up flow, no-match behaviour, bounded history, and missing-credentials handling. It does **not** call the paid model.
+
+```bash
+pip install pytest
+pytest
+```
 
 ## Project Structure
 ```
